@@ -5,8 +5,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js",
-    "build:pages": "node scripts/build-pages.js"
+    "dev": "node server.js"
   },
   "engines": {
     "node": ">=18.0.0"

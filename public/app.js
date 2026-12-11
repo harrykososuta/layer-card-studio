@@ -68,25 +68,6 @@
   // コレクション棚のフィルタ＆グループ表示状態
   let activeCategoryFilter = 'all'; // 'all' | 'favorites' | <category-key>
   let isGroupByCategory = false;
-  // GitHub Pages等の静的ホスティング検出（/api/cards不可時にcards-index.jsonへ自動フォールバック）
-  let isStaticMode = false;
-  const STATIC_FAVS_KEY = 'lcs-static-favs-v1';
-
-  function loadStaticFavOverrides() {
-    try {
-      return JSON.parse(localStorage.getItem(STATIC_FAVS_KEY) || '{}') || {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function saveStaticFavOverride(id, fav) {
-    try {
-      const map = loadStaticFavOverrides();
-      map[id] = Boolean(fav);
-      localStorage.setItem(STATIC_FAVS_KEY, JSON.stringify(map));
-    } catch (_) { /* ignore */ }
-  }
 
   function confirmDiscardChanges() {
     if (!hasUnsavedChanges) return true;
@@ -105,7 +86,7 @@
     hasUnsavedChanges = dirty;
     const btn = document.getElementById('btnSaveToDb');
     const lbl = document.getElementById('saveBtnLabel');
-    const showTopSave = !isStaticMode && (dirty || !activeCardId);
+    const showTopSave = dirty || !activeCardId;
     if (btn) {
       btn.classList.toggle('hidden', !showTopSave);
       btn.classList.toggle('flex', showTopSave);
@@ -340,13 +321,6 @@
     renderCollectionList();
     if (window.CollectionVault) window.CollectionVault.update(dbCards, activeCardId);
 
-    if (isStaticMode) {
-      saveStaticFavOverride(id, nextFav);
-      const title = card.meta?.title || id;
-      showToast(nextFav ? `★「${title}」をお気に入りに登録しました` : `「${title}」のお気に入りを解除しました`, 2200);
-      return;
-    }
-
     try {
       suppressSseUntil = Date.now() + 10000;
       const res = await fetch(`./api/cards/${encodeURIComponent(id)}`, {
@@ -428,41 +402,9 @@
   }
 
   async function fetchDbCards() {
-    let data = null;
-    if (!isStaticMode) {
-      try {
-        const res = await fetch('./api/cards', { cache: 'no-store' });
-        const ct = res.headers.get('content-type') || '';
-        if (res.ok && ct.includes('application/json')) {
-          data = await res.json();
-        }
-      } catch (_) {
-        // 静的サイト環境へフォールバック
-      }
-    }
-    if (!data) {
-      const staticRes = await fetch('./cards-index.json', { cache: 'no-store' });
-      if (!staticRes.ok) throw new Error('カード一覧の読み込みに失敗しました');
-      data = await staticRes.json();
-      if (!isStaticMode) {
-        isStaticMode = true;
-        const dot = document.getElementById('liveSyncDot');
-        if (dot) {
-          dot.className = 'inline-block w-1.5 h-1.5 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8]';
-          dot.title = 'GitHub Pages 公開ギャラリー';
-        }
-        const savePanelBtn = document.getElementById('btnPanelSaveDb');
-        if (savePanelBtn) savePanelBtn.style.display = 'none';
-      }
-      const favOverrides = loadStaticFavOverrides();
-      if (Array.isArray(data.cards)) {
-        data.cards.forEach((c) => {
-          if (Object.prototype.hasOwnProperty.call(favOverrides, c.id)) {
-            c.favorite = Boolean(favOverrides[c.id]);
-          }
-        });
-      }
-    }
+    const res = await fetch('./api/cards', { cache: 'no-store' });
+    if (!res.ok) throw new Error('DB読み込みに失敗しました');
+    const data = await res.json();
     dbCards = Array.isArray(data.cards) ? data.cards : [];
     const badge = document.getElementById('dbCountBadge');
     if (badge) badge.textContent = String(dbCards.length);
@@ -616,7 +558,7 @@
       });
 
       rightCol.appendChild(favBtn);
-      if (!isStaticMode) rightCol.appendChild(delBtn);
+      rightCol.appendChild(delBtn);
 
       tile.appendChild(thumb);
       tile.appendChild(info);
@@ -763,11 +705,6 @@
   }
 
   async function saveCurrentCardToDb(forceCreateNew = false) {
-    if (isStaticMode) {
-      markDirty(false);
-      showToast('公開ページでは一時プレビューのみ有効です（ローカルPC版でDB保存できます）', 3200);
-      return null;
-    }
     const meta = currentMeta || { ...PRESETS.ruriboshi };
     const ratio = document.body.classList.contains('ratio-landscape') ? 'landscape' : 'portrait';
     const view = {
@@ -2822,7 +2759,7 @@
 
       const cards = await fetchDbCards();
       cards.forEach((c) => knownCardIds.add(c.id));
-      if (!isStaticMode) connectLiveSync();
+      connectLiveSync();
 
       if (cards.length > 0) {
         await loadDbCard(cards[0], true);
