@@ -1,0 +1,108 @@
+{
+  "id": "003-poecilocoris-lewisi",
+  "createdAt": "2026-12-11T12:07:30+09:00",
+  "updatedAt": "2026-12-11T12:07:30+09:00",
+  "source": "antigravity-nanobanana",
+  "ratio": "portrait",
+  "meta": {
+    "title": "アカスジキンカメムシ",
+    "headerTitle": "紅緑煌めく里山の宝石",
+    "latin": "Poecilocoris lewisi",
+    "fullLatin": "Poecilocoris lewisi (Distant, 1883)",
+    "badge": "虫",
+    "rarity": "★★★★☆",
+    "skill": "金属光沢の紅条",
+    "size": "17-20mm",
+    "serial": "JP-SATOYAMA-003",
+    "desc": "日本の里山に棲む「生きた宝石」。メタリックな金緑色の体に鮮やかな紅色の帯が走る、圧倒的な美しさを誇る大型カメムシ。",
+    "no": "No.003",
+    "family": "キンカメムシ科",
+    "season": "5月〜7月 / 里山・雑木林",
+    "ecology": "ミズキやクサギ、ツバキなどの樹上で果実や樹液を吸うキンカメムシ科の代表種。光の角度でエメラルドグリーンから黄金色へ煌めく構造色と鮮やかな赤い紋様が特徴で、5齢幼虫は白と黒のモダンな模様をしています。",
+    "accent": "#10b981",
+    "livesInJapan": true,
+    "defaultMapMode": "jp",
+    "mapJpLabel": "本州・四国・九州（平地〜低山の雑木林・里山）",
+    "mapWorldLabel": "東アジア（日本・朝鮮半島・台湾・中国）",
+    "highlightCountryIds": [
+      "392",
+      "410",
+      "158",
+      "156"
+    ],
+    "jpPoints": [
+      [140.8, 38.2],
+      [139.6, 35.7],
+      [138.2, 36.1],
+      [136.9, 35.2],
+      [135.5, 34.7],
+      [133.5, 33.6],
+      [130.7, 32.8]
+    ],
+    "worldPoints": [
+      [138.0, 36.0],
+      [131.0, 32.8],
+      [127.5, 36.5],
+      [121.0, 23.8],
+      [116.0, 30.0]
+    ]
+  },
+  "layers": {
+    "bg": {
+      "file": "bg.jpg",
+      "chroma": "none",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "Wide 3:4 photorealistic DSLR photograph of an early-summer Japanese satoyama deciduous woodland with blooming mizuki dogwood and oak trees bathed in warm golden dappled sunlight, no insects, no text."
+    },
+    "mid": {
+      "file": "mid.jpg",
+      "chroma": "white",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "3:4 photorealistic Japanese satoyama woodland midground cutout: two slender deciduous tree trunks along extreme left and right edges with small woodland ferns at bottom corners, central 70% pure solid flat white #FFFFFF background."
+    },
+    "log": {
+      "file": "log.jpg",
+      "chroma": "white",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "3:4 photorealistic DSLR macro photograph of a sunlit Japanese dogwood (mizuki) woody branch with glossy green leaves and tiny green early-summer berry clusters spanning diagonally across the lower third on pure solid flat white #FFFFFF background."
+    },
+    "hero": {
+      "file": "hero.jpg",
+      "chroma": "white",
+      "x": 4,
+      "y": 20,
+      "scale": 0.86,
+      "visible": true,
+      "prompt": "3:4 ultra-detailed photorealistic DSLR macro studio photograph of a Japanese Red-Striped Jewel Bug (Poecilocoris lewisi) facing upper-left cleanly isolated on pure solid flat white #FFFFFF background with zero shadows."
+    },
+    "fg": {
+      "file": "fg.jpg",
+      "chroma": "white",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "Sunlit green Japanese woodland leaves peeking only into extreme corner tips (<18% area), central 82% pure solid flat white #FFFFFF background."
+    }
+  },
+  "view": {
+    "cardMode": "unified",
+    "wallStyle": "crystal",
+    "depthScale": 1.15,
+    "extrudeScale": 1.05,
+    "uiZ": 178,
+    "showUiFront": true,
+    "showFrame": true,
+    "showParticles": true,
+    "showHolo": true
+  }
+}

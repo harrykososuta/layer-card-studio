@@ -1,0 +1,97 @@
+{
+  "id": "002-dendrobates-azureus",
+  "createdAt": "2026-12-11T11:58:00+09:00",
+  "updatedAt": "2026-12-11T11:58:00+09:00",
+  "source": "antigravity-nanobanana",
+  "ratio": "portrait",
+  "meta": {
+    "title": "コバルトヤドクガエル",
+    "headerTitle": "蒼き毒宝石の熱帯雨林",
+    "latin": "Dendrobates tinctorius azureus",
+    "fullLatin": "Dendrobates tinctorius \"azureus\" Hoogmoed, 1969",
+    "badge": "両",
+    "rarity": "★★★★★",
+    "skill": "蒼毒の警告色",
+    "size": "30-45mm",
+    "serial": "SA-RAINFOREST-002",
+    "desc": "南米スリナム南部の限られた熱帯雨林のみに棲む、鮮やかなコバルトブルーと漆黒の斑紋を纏った伝説のヤドクガエル。",
+    "no": "No.002",
+    "family": "ヤドクガエル科",
+    "season": "通年 / 熱帯雨林の渓流沿い",
+    "ecology": "宝石のように輝く青い皮膚と黒い斑点は捕食者への強烈な警告色（アポセマティズム）。野生下では主に有毒なアリやダニなどを食べることで皮膚にアルカロイド毒を蓄え、昼行性で堂々と林床や苔むした倒木の上を歩き回ります。",
+    "accent": "#2563eb",
+    "livesInJapan": false,
+    "defaultMapMode": "world",
+    "mapJpLabel": "日本には自然分布しません（原産：南米スリナム南部）",
+    "mapWorldLabel": "南米スリナム南部（シパリウィニ周辺の熱帯雨林）",
+    "highlightCountryIds": [
+      "740"
+    ],
+    "jpPoints": [],
+    "worldPoints": [
+      [-56.05, 2.02],
+      [-55.85, 2.25],
+      [-56.25, 2.18],
+      [-55.68, 2.42],
+      [-56.12, 2.48]
+    ]
+  },
+  "layers": {
+    "bg": {
+      "file": "bg.jpg",
+      "chroma": "none",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "Wide 3:4 photorealistic DSLR photograph of a lush misty Suriname tropical rainforest interior with philodendron foliage, hanging lianas, mossy stream boulders, warm dappled sunlight rays, no animals, no text."
+    },
+    "mid": {
+      "file": "mid.jpg",
+      "chroma": "white",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "3:4 photorealistic rainforest diorama midground cutout: two slender moss-and-vine wrapped tree trunks on extreme left and right edges with small ferns at bottom corners, central 70% pure solid flat white #FFFFFF background."
+    },
+    "log": {
+      "file": "log.jpg",
+      "chroma": "white",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "3:4 photorealistic DSLR macro photograph of a diagonal wet mossy tropical rainforest branch with glossy green leaves and water droplets spanning the lower third on pure solid flat white #FFFFFF background."
+    },
+    "hero": {
+      "file": "hero.jpg",
+      "chroma": "white",
+      "x": 4,
+      "y": 26,
+      "scale": 0.86,
+      "visible": true,
+      "prompt": "3:4 ultra-detailed photorealistic DSLR macro studio photograph of a Blue Poison Dart Frog (Dendrobates tinctorius azureus) facing upper-left cleanly isolated on pure solid flat white #FFFFFF background with zero shadows."
+    },
+    "fg": {
+      "file": "fg.jpg",
+      "chroma": "white",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "visible": true,
+      "prompt": "3:4 photorealistic botanical macro cutout: glossy wet tropical philodendron tips and tiny fern fronds peeking only into top-right, bottom-left, and bottom-right corners (<18% area), central 82% pure solid flat white #FFFFFF background."
+    }
+  },
+  "view": {
+    "cardMode": "unified",
+    "wallStyle": "crystal",
+    "depthScale": 1.15,
+    "extrudeScale": 1.05,
+    "uiZ": 178,
+    "showUiFront": true,
+    "showFrame": true,
+    "showParticles": true,
+    "showHolo": true
+  }
+}

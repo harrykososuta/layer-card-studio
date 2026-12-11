@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Layer-Card Studio — 3Dポップアップ・ジオラマカード図鑑</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png">
+  <link rel="icon" type="image/x-icon" href="./favicon.ico">
+  <link rel="apple-touch-icon" href="./icon-512.png">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- D3.js & TopoJSON（日本地図・世界地図描画用） -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./collection-vault.css">
+</head>
+<body>
+
+  <!-- トースト通知 -->
+  <div id="toastBanner" class="app-toast" role="status" aria-live="polite"></div>
+
+  <!-- 鑑賞 / 撮影モード終了ボタン -->
+  <button id="btnExitZen" type="button" class="zen-exit-btn">✕ UIを表示 (H)</button>
+
+  <!-- ドラッグ＆ドロップオーバーレイ -->
+  <div class="drop-overlay">
+    <div class="border-2 border-dashed border-sky-400/75 bg-emerald-950/90 rounded-2xl px-8 py-6 text-center shadow-2xl">
+      <p class="text-sm font-bold text-sky-200">写真（最大5枚）をドロップして3D配置</p>
+      <p class="text-[11px] text-emerald-200/80 mt-1">背景自動透過＆5層自動振り分け → そのままローカルDBに保存可能</p>
+    </div>
+  </div>
+
+  <!-- 非表示ファイル入力 -->
+  <input id="hiddenFileInput" type="file" accept="image/*" class="hidden">
+  <input id="multiFileInput" type="file" accept="image/*" multiple class="hidden">
+
+  <div class="app-shell">
+    <!-- ===== 極薄トップナビバー ===== -->
+    <header class="app-topbar">
+      <!-- 左：棚トグル＆ブランド -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="btnToggleCollection" type="button" title="左のコレクション棚を開閉"
+          class="p-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 text-emerald-100 transition flex items-center gap-1.5 flex-shrink-0">
+          <svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h14"/>
+          </svg>
+          <span class="hidden sm:inline text-[11px] font-semibold">棚</span>
+          <span id="dbCountBadge" class="px-1.5 py-0.5 rounded-full bg-sky-500/25 border border-sky-300/40 text-[10px] font-mono text-sky-100 leading-none">0</span>
+        </button>
+
+        <!-- コレクション図鑑（カテゴリ別バインダー棚）: collection-vault.js -->
+        <button id="btnOpenVault" type="button" title="コレクション図鑑を開く（カテゴリ別バインダー）"
+          class="px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-amber-400/30 to-amber-700/30 hover:from-amber-400/45 hover:to-amber-700/45 border border-amber-300/55 text-amber-100 transition flex items-center gap-1.5 flex-shrink-0 shadow-[0_0_12px_rgba(251,191,36,0.25)]">
+          <svg class="w-4 h-4 text-amber-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          <span class="text-[11px] font-bold tracking-wider">コレクション</span>
+        </button>
+
+        <div class="flex items-center gap-2 min-w-0">
+          <img src="./favicon.png" alt="" class="w-6 h-6 rounded-lg flex-shrink-0 shadow-[0_0_10px_rgba(56,189,248,0.35)]">
+          <div class="hidden md:block leading-tight">
+            <div class="text-xs font-bold tracking-wider text-emerald-50">Layer-Card Studio</div>
+            <div class="flex items-center gap-1.5 text-[9px] text-emerald-300/70">
+              <span id="liveSyncDot" title="ローカルDB監視ステータス" class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]"></span>
+              <span id="sourceBadgeText" class="truncate max-w-[170px]">Antigravity DB 同期中</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中央：現在のカード名＆お気に入り -->
+      <div class="flex items-center gap-2 min-w-0 px-3 py-1 rounded-full bg-black/30 border border-white/10">
+        <span id="topbarCardNo" class="text-[10px] font-mono text-amber-300/90 flex-shrink-0">No.001</span>
+        <span class="w-px h-3 bg-white/15 flex-shrink-0"></span>
+        <h1 id="headerTitle" class="text-xs sm:text-sm font-bold tracking-wider text-emerald-50 font-serif-jp truncate max-w-[28vw]">
+          ルリボシカミキリの森
+        </h1>
+        <button id="btnTopbarFav" type="button" title="お気に入りに登録 / 解除"
+          class="fav-star-btn ml-0.5 flex-shrink-0" aria-pressed="false">☆</button>
+      </div>
+
+      <!-- 右：アクション -->
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <button id="btnSaveToDb" type="button" title="現在の調整・画像をローカルDBに保存"
+          class="hidden bg-amber-500/25 hover:bg-amber-500/40 active:scale-95 text-amber-100 border border-amber-400/60 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition items-center gap-1">
+          <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+          </svg>
+          <span id="saveBtnLabel">保存</span>
+        </button>
+
+        <button id="btnOpenAiModal" type="button" title="カード追加・Antigravity作成ガイド"
+          class="bg-sky-500/20 hover:bg-sky-500/35 active:scale-95 text-sky-100 border border-sky-400/40 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span class="hidden sm:inline">追加</span>
+        </button>
+
+        <button id="btnTogglePanel" type="button" title="右の図鑑・調整パネルを開閉"
+          class="bg-white/5 hover:bg-white/14 active:scale-95 text-emerald-100 border border-white/12 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5 flex-shrink-0 text-amber-200/90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          <span class="hidden sm:inline">図鑑 / 調整</span>
+        </button>
+
+        <button id="btnEnterZen" type="button" title="UIを隠して3Dカード単体で鑑賞・撮影 (H)"
+          class="bg-white/5 hover:bg-white/14 active:scale-95 text-emerald-100 border border-white/12 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+          </svg>
+          <span class="hidden lg:inline">鑑賞</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===== 3カラムワークスペース（左：棚 / 中央：3Dステージ / 右：図鑑＆調整） ===== -->
+    <div class="app-workspace">
+      <!-- 左：コレクション棚 -->
+      <aside id="collectionDrawer" class="collection-rail">
+        <div class="flex items-center justify-between pb-2.5 mb-2 border-b border-white/10 flex-shrink-0">
+          <div>
+            <h2 class="text-[11px] font-bold text-emerald-100 tracking-wider">コレクション</h2>
+            <p class="text-[9.5px] text-emerald-300/65 mt-0.5">Antigravity作成カード</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="btnRefreshDb" type="button" title="DBを再読込"
+              class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-sky-200 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+            </button>
+            <button id="btnCloseCollection" type="button" title="棚を閉じる"
+              class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-emerald-200 transition lg:hidden">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2 mb-2.5 flex-shrink-0">
+          <div class="flex items-center gap-1.5">
+            <div class="relative flex-1 min-w-0">
+              <input id="collectionSearchInput" type="text" placeholder="カードを検索..."
+                class="w-full rounded-xl bg-black/40 border border-white/12 pl-7 pr-2.5 py-1.5 text-[11px] text-white placeholder-emerald-200/40 focus:outline-none focus:border-sky-400/70">
+              <svg class="w-3.5 h-3.5 text-emerald-300/50 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+            </div>
+            <button id="btnGroupByCategory" type="button" title="種類別グループ表示を切替"
+              class="px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/14 border border-white/12 text-[10px] font-semibold text-emerald-100 transition flex-shrink-0 whitespace-nowrap">
+              種類別
+            </button>
+          </div>
+          <!-- 種類別・お気に入りフィルタチップ -->
+          <div id="categoryFilterBar" class="cat-filter-bar no-scrollbar"></div>
+          <label class="flex items-center justify-between text-[10px] text-emerald-200/75 px-1 cursor-pointer">
+            <span>新規作成カードを自動表示</span>
+            <input id="toggleAutoFollow" type="checkbox" checked class="accent-sky-400">
+          </label>
+        </div>
+
+        <div id="dbCardList" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-0.5"></div>
+
+        <details class="mt-2 pt-2 border-t border-white/10 flex-shrink-0">
+          <summary class="cursor-pointer select-none text-[10px] font-semibold text-emerald-200/70 hover:text-white transition">
+            標準プリセット（Wikimedia）
+          </summary>
+          <div class="grid grid-cols-2 gap-1.5 mt-2">
+            <button type="button" data-quick-preset="ruriboshi"
+              class="quick-preset-btn text-left px-2 py-1.5 rounded-lg bg-white/5 hover:bg-sky-500/20 border border-white/10 text-[10px] text-emerald-100 transition truncate">
+              🪲 ルリボシ
+            </button>
+            <button type="button" data-quick-preset="oomurasaki"
+              class="quick-preset-btn text-left px-2 py-1.5 rounded-lg bg-white/5 hover:bg-purple-500/20 border border-white/10 text-[10px] text-emerald-100 transition truncate">
+              🦋 オオムラサキ
+            </button>
+            <button type="button" data-quick-preset="amagaeru"
+              class="quick-preset-btn text-left px-2 py-1.5 rounded-lg bg-white/5 hover:bg-emerald-500/20 border border-white/10 text-[10px] text-emerald-100 transition truncate">
+              🐸 アマガエル
+            </button>
+            <button type="button" data-quick-preset="shimaenaga"
+              class="quick-preset-btn text-left px-2 py-1.5 rounded-lg bg-white/5 hover:bg-cyan-500/20 border border-white/10 text-[10px] text-emerald-100 transition truncate">
+              🐦 シマエナガ
+            </button>
+          </div>
+        </details>
+      </aside>
+
+      <!-- ===== 中央：3Dカード専用鑑賞ステージ（表面を自由にグリグリ操作） ===== -->
+      <section class="stage-column">
+        <div class="stage-spotlight"></div>
+        <div id="stageFloorShadow" class="stage-floor-shadow"></div>
+
+        <button id="btnPrevCard" type="button" title="前のカード (←)" class="stage-nav-btn stage-nav-prev is-hidden">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </button>
+        <button id="btnNextCard" type="button" title="次のカード (→)" class="stage-nav-btn stage-nav-next is-hidden">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+          </svg>
+        </button>
+
+        <main class="scene-container" id="sceneContainer">
+          <div class="card-rig" id="cardRig">
+            <div class="card-side side-top"></div>
+            <div class="card-side side-bottom"></div>
+            <div class="card-side side-left"></div>
+            <div class="card-side side-right"></div>
+            <div class="card-back-plate"></div>
+
+            <!-- 表面ジオラマステージ -->
+            <div class="front-stage" id="frontStage">
+              <div class="card-base-front"></div>
+
+              <!-- 1. 背景 -->
+              <div class="layer-item layer-bg" id="layerBg">
+                <div class="layer-visual-wrap">
+                  <img class="layer-img" id="imgLayerBg" alt="背景">
+                </div>
+                <span class="layer-badge">1. 背景</span>
+              </div>
+
+              <!-- 2. 中景 -->
+              <div class="layer-item layer-mid" id="layerMid">
+                <div class="layer-visual-wrap">
+                  <div class="extrude-stack"></div>
+                  <img class="layer-img" id="imgLayerMid" alt="中景">
+                </div>
+                <span class="layer-badge">2. 中景</span>
+              </div>
+
+              <div class="holo-glare" id="holoGlare"></div>
+
+              <!-- TCG額縁 -->
+              <div class="card-frame-front" id="cardFrame"></div>
+
+              <!-- 3. 倒木・足場 -->
+              <div class="layer-item layer-log" id="layerLog">
+                <div class="layer-visual-wrap">
+                  <div class="extrude-stack"></div>
+                  <img class="layer-img" id="imgLayerLog" alt="足場・倒木">
+                </div>
+                <span class="layer-badge">3. 足場・倒木</span>
+              </div>
+
+              <!-- 4. 主役 -->
+              <div class="layer-item layer-hero" id="layerHero">
+                <div class="layer-visual-wrap">
+                  <div class="extrude-stack"></div>
+                  <img class="layer-img" id="imgLayerHero" alt="主役">
+                </div>
+                <span class="layer-badge" id="badgeHero">4. 主役</span>
+              </div>
+
+              <!-- 5. 最前景 -->
+              <div class="layer-item layer-fg" id="layerFg">
+                <div class="layer-visual-wrap">
+                  <div class="extrude-stack"></div>
+                  <img class="layer-img" id="imgLayerFg" alt="最前景">
+                </div>
+                <span class="layer-badge">5. 最前景</span>
+              </div>
+
+              <div class="particles-layer" id="particlesLayer"></div>
+
+              <!-- 表面上部：名前プレート -->
+              <div class="card-ui-front" id="cardUiFront">
+                <div class="tcg-header">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span id="cardTypeBadge"
+                      class="w-5 h-5 rounded-full bg-sky-500/30 border border-sky-300/65 flex items-center justify-center text-[10px] font-bold text-sky-200 flex-shrink-0">虫</span>
+                    <div class="min-w-0">
+                      <div id="cardTitleFront" class="text-[12px] font-bold text-amber-100 tracking-wide leading-tight font-serif-jp truncate">ルリボシカミキリ</div>
+                      <div id="cardSubFront" class="text-[8px] text-sky-300/90 tracking-widest uppercase truncate">ROSALIA BATESI</div>
+                    </div>
+                  </div>
+                  <div class="text-right flex-shrink-0">
+                    <span class="text-[8px] text-amber-300/80 block leading-none">生態レア</span>
+                    <span id="cardRarityFront" class="text-[10px] font-bold text-amber-200 tracking-tighter">★★★☆☆</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <!-- スリム1行カプセル・3D操作バー -->
+        <footer class="stage-dock">
+          <div class="flex items-center gap-2 px-1">
+            <span class="text-[10.5px] font-medium text-emerald-200/90 whitespace-nowrap">3D奥行き</span>
+            <input id="depthRange" type="range" min="0" max="2.2" step="0.05" value="1.15" class="w-24 sm:w-28">
+            <span id="depthValLabel" class="text-[10.5px] font-mono text-sky-300 w-9 text-right">1.15x</span>
+          </div>
+
+          <span class="dock-divider hidden sm:inline-block"></span>
+
+          <button id="btnToggleCardMode" type="button" title="一体型シャドーボックス / レイヤー展開表示を切替"
+            class="bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/50 text-emerald-50 rounded-full py-1 px-2.5 text-[10.5px] font-bold transition whitespace-nowrap">
+            一体カード
+          </button>
+
+          <button id="btnToggleRatio" type="button"
+            class="bg-white/8 hover:bg-white/16 border border-white/15 text-sky-100 rounded-full py-1 px-2.5 text-[10.5px] font-medium transition whitespace-nowrap">
+            縦5:7
+          </button>
+
+          <button id="btnPopReplay" type="button" title="飛び出しアニメーション再生"
+            class="bg-white/8 hover:bg-white/16 border border-white/15 text-emerald-100 rounded-full py-1 px-2.5 text-[10.5px] font-medium transition whitespace-nowrap">
+            飛び出し
+          </button>
+
+          <button id="btnResetView" type="button" title="カメラ角度を正面へ戻す"
+            class="bg-white/8 hover:bg-white/16 border border-white/15 text-emerald-100 rounded-full py-1 px-2.5 text-[10.5px] font-medium transition whitespace-nowrap">
+            正面
+          </button>
+
+          <button id="btnGuides" type="button" title="5層ガイド枠を表示"
+            class="bg-white/5 hover:bg-white/15 border border-white/12 text-emerald-200/80 rounded-full py-1 px-2 text-[10px] font-medium transition whitespace-nowrap">
+            ガイド
+          </button>
+        </footer>
+      </section>
+
+      <!-- ===== 右：図鑑＆スタジオ調整パネル（2タブ統合） ===== -->
+      <aside id="layerPanel" class="info-panel">
+        <!-- タブヘッダー -->
+        <div class="flex items-center gap-1.5 pb-2.5 mb-2.5 border-b border-white/10 flex-shrink-0">
+          <div class="flex flex-1 bg-black/40 border border-white/10 rounded-xl p-1 gap-1">
+            <button id="tabBtnEncyclopedia" type="button" class="right-tab-btn is-active">📖 図鑑</button>
+            <button id="tabBtnStudio" type="button" class="right-tab-btn">⚙ 調整</button>
+          </div>
+          <button id="btnClosePanel" type="button" title="右パネルを閉じる"
+            class="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-emerald-200 transition flex-shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- ===== タブ1：図鑑＆生息分布マップ（デフォルト表示） ===== -->
+        <div id="tabPaneEncyclopedia" class="flex-1 min-h-0 flex flex-col overflow-y-auto no-scrollbar space-y-3 pr-0.5">
+          <!-- タイトル・学名・レア度 -->
+          <div class="bg-black/35 border border-amber-400/30 rounded-2xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="backCategoryPill" class="inline-flex items-center gap-1 text-[9.5px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>昆虫図鑑</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button id="btnPanelFav" type="button" title="お気に入りに登録 / 解除"
+                  class="fav-pill-btn" aria-pressed="false">
+                  <span class="fav-star-icon">☆</span>
+                  <span class="fav-pill-label">お気に入り</span>
+                </button>
+                <span id="backNo" class="text-[10px] font-mono bg-amber-500/20 border border-amber-400/40 text-amber-200 px-2 py-0.5 rounded-md">No.001</span>
+              </div>
+            </div>
+            <h2 id="backTitle" class="text-base font-bold text-amber-50 font-serif-jp tracking-wide leading-tight">ルリボシカミキリ</h2>
+            <div class="flex items-center justify-between gap-2">
+              <p id="backLatin" class="text-[10.5px] italic text-emerald-300/85 truncate">Rosalia batesi Harold, 1877</p>
+              <span id="backRarity" class="text-[11px] font-bold text-amber-200 tracking-tighter flex-shrink-0">★★★☆☆</span>
+            </div>
+          </div>
+
+          <!-- 生息分布マップ（大きく見やすいサイズ） -->
+          <div class="bg-black/40 border border-emerald-400/25 rounded-2xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-sky-200 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8]"></span>
+                <span>生息分布マップ</span>
+              </span>
+              <div class="flex items-center bg-black/55 rounded-lg p-0.5 border border-white/10 text-[10px]">
+                <button type="button" id="btnMapJp" class="px-2 py-0.5 rounded-md bg-sky-500/35 text-sky-100 font-semibold transition">日本</button>
+                <button type="button" id="btnMapWorld" class="px-2 py-0.5 rounded-md text-emerald-300/75 hover:text-white transition">世界</button>
+              </div>
+            </div>
+
+            <div class="relative h-[196px] w-full rounded-xl overflow-hidden bg-[#06130e] border border-white/8">
+              <svg id="geoMapSvg" class="w-full h-full block"></svg>
+              <div id="mapLabelOverlay" class="absolute bottom-1.5 left-2 right-2 text-[10px] text-emerald-100/90 bg-black/65 backdrop-blur-sm px-2.5 py-1 rounded-lg pointer-events-none truncate">
+                日本固有種（北海道〜九州の山地ブナ帯）
+              </div>
+            </div>
+          </div>
+
+          <!-- 分類・時期・サイズ（3列カード） -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-black/35 border border-white/10 rounded-xl px-2.5 py-2">
+              <span class="text-amber-300/80 block text-[9.5px] mb-0.5">分類</span>
+              <span id="backFamily" class="text-emerald-50 font-semibold text-[11px] leading-snug block">カミキリムシ科</span>
+            </div>
+            <div class="bg-black/35 border border-white/10 rounded-xl px-2.5 py-2">
+              <span class="text-amber-300/80 block text-[9.5px] mb-0.5">時期・環境</span>
+              <span id="backSeason" class="text-emerald-50 font-semibold text-[11px] leading-snug block">6月〜8月 / ブナ林</span>
+            </div>
+            <div class="bg-black/35 border border-white/10 rounded-xl px-2.5 py-2">
+              <span class="text-amber-300/80 block text-[9.5px] mb-0.5">サイズ</span>
+              <span id="cardPowerFront" class="text-amber-200 font-mono font-semibold text-[11px] leading-snug block">20-30mm</span>
+            </div>
+          </div>
+
+          <!-- キャッチ＆生態解説（全文表示） -->
+          <div class="bg-black/40 border border-amber-400/25 rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-sky-200 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-400 flex-shrink-0"></span>
+                <span id="cardSkillTitle">碧瑠璃の羽音</span>
+              </span>
+              <span class="text-[9.5px] text-amber-300/75">生態解説</span>
+            </div>
+            <p id="cardDescFront" class="text-xs text-sky-100/95 leading-relaxed">
+              日本固有種。初夏のブナ原生林で倒木に集まり、鮮やかな瑠璃色の翅と長い触角を揺らす森の宝石。
+            </p>
+            <p id="backEcology" class="text-[11.5px] text-emerald-100/85 leading-relaxed border-t border-white/10 pt-2">
+              鮮やかな空色のビロード状の微毛と黒い斑紋が特徴。ブナやカエデの倒木や伐採木に集まり、木漏れ日の中で美しく輝く日本固有種です。
+            </p>
+          </div>
+
+          <!-- シリアル＆編集リンク -->
+          <div class="flex items-center justify-between pt-2 mt-auto border-t border-white/10 text-[9.5px] text-emerald-300/70 font-mono">
+            <span id="cardSerialFront">JP-FOREST-001</span>
+            <span id="cardSourceTag">ANTIGRAVITY 5-LAYER</span>
+          </div>
+        </div>
+
+        <!-- ===== タブ2：スタジオ調整（レイヤー・透過・質感・DB保存） ===== -->
+        <div id="tabPaneStudio" class="hidden flex-1 min-h-0 flex flex-col">
+          <button id="btnOpenMetaModal" type="button"
+            class="w-full mb-2.5 py-2 px-3 rounded-xl bg-white/6 hover:bg-white/12 border border-amber-400/35 text-amber-100 text-[11px] font-semibold transition flex items-center justify-center gap-1.5 flex-shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+            <span>カード名・図鑑テキストを編集</span>
+          </button>
+
+          <div class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-0.5">
+            <div id="layerControlsList" class="space-y-2"></div>
+
+            <!-- 立体厚みスライダー -->
+            <div class="bg-black/35 border border-white/10 rounded-xl p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-emerald-200 font-medium">立体厚み（積層）</span>
+                <span id="extrudeValLabel" class="font-mono text-sky-300">1.05x</span>
+              </div>
+              <input id="extrudeRange" type="range" min="0" max="2" step="0.05" value="1.05" class="w-full">
+            </div>
+
+            <!-- 展開モード時の名前枠Z位置スライダー -->
+            <div class="bg-black/35 border border-amber-400/20 rounded-xl p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-amber-200 font-medium">展開時の名前枠位置</span>
+                <span id="uiZValLabel" class="font-mono text-amber-300">最前面</span>
+              </div>
+              <input id="uiZRange" type="range" min="62" max="210" step="2" value="178" class="w-full">
+            </div>
+
+            <!-- 表示オプション -->
+            <div class="bg-black/35 border border-white/10 rounded-xl p-2.5 space-y-2 text-[11px]">
+              <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                <span class="text-sky-200 font-medium">側面の質感</span>
+                <select id="selectWallStyle" class="rounded-md bg-black/55 border border-white/15 px-2 py-0.5 text-[10px] text-sky-100 focus:outline-none focus:border-sky-400">
+                  <option value="crystal">クリスタルアクリル</option>
+                  <option value="solid">重厚ゴールド枠</option>
+                </select>
+              </div>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-amber-200">名前プレート（表面上部）</span>
+                <input id="toggleUiFront" type="checkbox" checked class="accent-amber-400">
+              </label>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-amber-200/85">ゴールド額縁</span>
+                <input id="toggleFrame" type="checkbox" checked class="accent-amber-400">
+              </label>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-emerald-100">木漏れ日パーティクル</span>
+                <input id="toggleParticles" type="checkbox" checked class="accent-sky-400">
+              </label>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-emerald-100">ホログラム光沢</span>
+                <input id="toggleHolo" type="checkbox" checked class="accent-sky-400">
+              </label>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-sky-200">写真読込時に背景を自動透過</span>
+                <input id="toggleAutoKey" type="checkbox" checked class="accent-sky-400">
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-2.5 mt-2 border-t border-white/10 grid grid-cols-2 gap-1.5 flex-shrink-0">
+            <button id="btnPanelSaveDb" type="button"
+              class="py-2 rounded-xl bg-amber-500/30 hover:bg-amber-500/45 border border-amber-400/55 text-amber-100 text-[11px] font-bold transition">
+              💾 調整をDB保存
+            </button>
+            <button id="btnResetTransforms" type="button"
+              class="py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 text-[11px] font-medium transition">
+              位置・倍率リセット
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- カード追加・生成モーダル -->
+  <div id="aiModal" class="app-modal">
+    <div class="bg-[#081c14] border border-sky-400/40 rounded-2xl w-full max-w-md p-4 sm:p-5 shadow-2xl max-h-[88dvh] overflow-y-auto no-scrollbar">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-3">
+        <div>
+          <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <span class="text-sky-400">✨</span> カード作成・追加
+          </h3>
+          <p class="text-[10px] text-emerald-300/85 mt-0.5">Antigravity生成 / 写真5枚アップロード / Wikimedia取得</p>
+        </div>
+        <button id="btnCloseAiModal" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="mb-3 bg-gradient-to-br from-sky-950/80 to-indigo-950/60 border border-sky-400/40 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-sky-100">🚀 Antigravity（Nano Banana）で作成</span>
+          <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/45 text-emerald-200">自動同期ON</span>
+        </div>
+        <p class="text-[10px] text-sky-100/85 leading-relaxed">
+          Antigravityでこのフォルダを開き、作りたい生き物やテーマを指示すると、5層画像生成と <code class="text-amber-200">db/cards/</code> への登録が行われ、このHome画面へ自動で反映されます。
+        </p>
+        <div class="flex items-center gap-1.5">
+          <input id="agyPromptPreview" type="text" readonly value="カワセミの3Dレイヤーカードを5層生成してDBに追加して"
+            class="flex-1 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-[10px] text-sky-100">
+          <button id="btnCopyAgyPrompt" type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-sky-500/30 hover:bg-sky-500/50 border border-sky-300/50 text-[10px] font-bold text-white transition flex-shrink-0">
+            コピー
+          </button>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="multiFileInput"
+          class="w-full cursor-pointer py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-xs font-bold transition flex items-center justify-center gap-2">
+          <span>🖼️ 手持ちの画像（最大5枚）を読み込んでカード作成</span>
+        </label>
+      </div>
+
+      <div class="border-t border-white/10 pt-3 space-y-2.5">
+        <label class="text-[11px] font-semibold text-emerald-200 block">実写写真DB（Wikimedia）またはAPIキー生成</label>
+        <div class="grid grid-cols-2 gap-2" id="presetGrid">
+          <button type="button" data-preset="ruriboshi"
+            class="preset-btn text-left p-2 rounded-xl bg-sky-500/25 border border-sky-400/60 transition">
+            <div class="text-xs font-bold text-white">🪲 ルリボシカミキリ</div>
+            <div class="text-[10px] text-sky-200/85 mt-0.5">ブナ原生林と苔倒木</div>
+          </button>
+          <button type="button" data-preset="oomurasaki"
+            class="preset-btn text-left p-2 rounded-xl bg-white/5 border border-white/15 hover:bg-purple-500/20 transition">
+            <div class="text-xs font-bold text-white">🦋 オオムラサキ</div>
+            <div class="text-[10px] text-purple-200/85 mt-0.5">クヌギ林と樹液</div>
+          </button>
+          <button type="button" data-preset="amagaeru"
+            class="preset-btn text-left p-2 rounded-xl bg-white/5 border border-white/15 hover:bg-emerald-500/20 transition">
+            <div class="text-xs font-bold text-white">🐸 ニホンアマガエル</div>
+            <div class="text-[10px] text-emerald-200/85 mt-0.5">緑の葉と森の湿原</div>
+          </button>
+          <button type="button" data-preset="shimaenaga"
+            class="preset-btn text-left p-2 rounded-xl bg-white/5 border border-white/15 hover:bg-cyan-500/20 transition">
+            <div class="text-xs font-bold text-white">🐦 シマエナガ</div>
+            <div class="text-[10px] text-cyan-200/85 mt-0.5">冬の白樺と雪の森</div>
+          </button>
+        </div>
+
+        <input id="aiPromptInput" type="text" placeholder="自由テーマ（例：カワセミ、オオクワガタ、ニホンリス）"
+          class="w-full rounded-xl bg-black/50 border border-emerald-400/35 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400">
+
+        <div class="grid grid-cols-1 gap-2">
+          <button id="btnRunWikiGen" type="button"
+            class="w-full py-2 rounded-xl bg-emerald-600/35 hover:bg-emerald-600/50 border border-emerald-400/45 text-emerald-50 text-xs font-bold transition">
+            📷 Wikimedia実写写真から構築
+          </button>
+
+          <details class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-[10px] text-emerald-200/80">
+            <summary class="cursor-pointer select-none font-medium">任意：ブラウザからGemini APIキーで直接生成</summary>
+            <div class="mt-2 space-y-2">
+              <input id="manualApiKeyInput" type="password" autocomplete="off" placeholder="AIza...（Gemini APIキー）"
+                class="w-full rounded-lg bg-black/55 border border-emerald-400/30 px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-sky-400">
+              <button id="btnRunAiGen" type="button"
+                class="w-full py-2 rounded-lg bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 hover:brightness-110 text-white text-[11px] font-bold transition">
+                ✨ Gemini APIで5層生成してDB保存
+              </button>
+            </div>
+          </details>
+        </div>
+
+        <div id="aiProgressBox" class="hidden bg-black/45 border border-sky-400/30 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span id="aiProgressText" class="text-sky-200 font-medium flex items-center gap-1.5">
+              <span class="inline-block w-3 h-3 border-2 border-sky-400 border-t-transparent rounded-full animate-spin"></span>
+              <span>生成中...</span>
+            </span>
+            <span id="aiProgressCount" class="font-mono text-sky-300">0/5</span>
+          </div>
+          <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+            <div id="aiProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-purple-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div id="aiLayerBadges" class="grid grid-cols-5 gap-1 text-[9px] text-center">
+            <div data-step="bg" class="py-1 rounded bg-white/5 text-emerald-300/60 border border-white/10">1.背景</div>
+            <div data-step="mid" class="py-1 rounded bg-white/5 text-emerald-300/60 border border-white/10">2.中景</div>
+            <div data-step="log" class="py-1 rounded bg-white/5 text-emerald-300/60 border border-white/10">3.足場</div>
+            <div data-step="hero" class="py-1 rounded bg-white/5 text-emerald-300/60 border border-white/10">4.主役</div>
+            <div data-step="fg" class="py-1 rounded bg-white/5 text-emerald-300/60 border border-white/10">5.葉</div>
+          </div>
+        </div>
+
+        <div id="aiErrorBox" class="hidden bg-rose-950/65 border border-rose-400/45 rounded-xl p-2.5 text-[10px] text-rose-100 leading-relaxed space-y-1">
+          <div class="font-bold text-rose-200">エラー詳細</div>
+          <p id="aiErrorDetail" class="break-words text-rose-100/90"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 図鑑テキスト編集モーダル -->
+  <div id="metaModal" class="app-modal">
+    <div class="bg-[#081c14] border border-amber-400/45 rounded-2xl w-full max-w-lg p-4 sm:p-5 shadow-2xl max-h-[88dvh] overflow-y-auto no-scrollbar">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-3">
+        <div>
+          <h3 class="text-sm font-bold text-amber-100">📝 カード図鑑テキスト編集</h3>
+          <p class="text-[10px] text-emerald-300/80 mt-0.5">カード表面・右パネル図鑑のテキストを編集し、ローカルDBに保存します</p>
+        </div>
+        <button id="btnCloseMetaModal" type="button" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="metaForm" class="space-y-2.5 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">カード名（主役）</label>
+            <input name="title" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">ヘッダータイトル</label>
+            <input name="headerTitle" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">学名・英名</label>
+            <input name="latin" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">図鑑カテゴリ（種類）</label>
+            <select name="collection" class="w-full rounded-lg bg-black/75 border border-white/15 px-2 py-1.5 text-white">
+              <option value="">自動判定</option>
+              <option value="insect">昆虫図鑑</option>
+              <option value="herp">両生・爬虫類図鑑</option>
+              <option value="bird">鳥類図鑑</option>
+              <option value="mammal">哺乳類図鑑</option>
+              <option value="aqua">水の生き物図鑑</option>
+              <option value="flora">植物・菌類図鑑</option>
+              <option value="scene">風景・幻想図鑑</option>
+              <option value="other">その他の図鑑</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">分類バッジ(1字)</label>
+            <input name="badge" type="text" maxlength="2" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">レア度</label>
+            <input name="rarity" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">キャッチ/技名</label>
+            <input name="skill" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">サイズ等</label>
+            <input name="size" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">図鑑番号</label>
+            <input name="no" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">科・分類</label>
+            <input name="family" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">時期・環境</label>
+            <input name="season" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[10px] text-emerald-200 block mb-1">短い説明文（図鑑リード文）</label>
+          <textarea name="desc" rows="2" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white"></textarea>
+        </div>
+
+        <div>
+          <label class="text-[10px] text-emerald-200 block mb-1">生態解説</label>
+          <textarea name="ecology" rows="3" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">日本分布ラベル</label>
+            <input name="mapJpLabel" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+          <div>
+            <label class="text-[10px] text-emerald-200 block mb-1">世界分布ラベル</label>
+            <input name="mapWorldLabel" type="text" class="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-white">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-white/10">
+          <label class="flex items-center gap-2 text-[11px] text-emerald-200 cursor-pointer">
+            <input name="livesInJapan" type="checkbox" class="accent-sky-400">
+            <span>日本に自然分布する</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnCancelMetaModal" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-100">キャンセル</button>
+            <button type="submit" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold">反映してDB保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./collection-vault.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

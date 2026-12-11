@@ -1,0 +1,10 @@
+# Build artifacts & dependencies
+dist/
+node_modules/
+
+# OS & machine-specific files (keep Windows shortcut out of public repo)
+*.lnk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

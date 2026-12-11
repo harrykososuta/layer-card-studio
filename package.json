@@ -1,0 +1,14 @@
+{
+  "name": "layer-card-studio",
+  "version": "1.0.0",
+  "description": "Local 3D 5-Layer Popup Diorama Card Viewer & Antigravity Collection DB",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build:pages": "node scripts/build-pages.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
