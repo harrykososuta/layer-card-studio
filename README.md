@@ -48,3 +48,8 @@ Layer-card/
 ├── AGENTS.md                       # Antigravity用ワークスペースガイド
 └── .agents/skills/create-layer-card/SKILL.md
 ```
+
+## 5. アセットおよびライセンスについて
+- **AI生成画像**: 本リポジトリに同梱しているサンプルカード画像（`db/cards/`）、バインダー表紙素材（`public/assets/collection/`）、およびアプリアイコン（`assets/`, `public/favicon.*`）は、Google の生成AI画像モデル（Nano Banana / Gemini）を用いて生成された画像です。
+- **ライセンス**: ソースコードは [MIT License](./LICENSE) のもとで公開しています。
+

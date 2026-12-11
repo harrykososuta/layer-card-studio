@@ -382,16 +382,78 @@ function serveStaticFile(res, filePath, noCache = false) {
 }
 
 // ==========================================
+// Local-Only Security Guards (DNS Rebinding & CSRF)
+// ==========================================
+const ALLOWED_HOSTS = new Set([
+  `127.0.0.1:${PORT}`,
+  `localhost:${PORT}`,
+  `[::1]:${PORT}`,
+  `${HOST.toLowerCase()}:${PORT}`
+]);
+
+const ALLOWED_ORIGINS = new Set([
+  `http://127.0.0.1:${PORT}`,
+  `http://localhost:${PORT}`,
+  `http://[::1]:${PORT}`,
+  `http://${HOST.toLowerCase()}:${PORT}`
+]);
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function isInsideDir(baseDir, targetPath) {
+  const rel = path.relative(baseDir, targetPath);
+  return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+// ==========================================
 // HTTP Server
 // ==========================================
 const server = http.createServer(async (req, res) => {
   try {
-    const parsedUrl = new URL(req.url, `http://${req.headers.host || `${HOST}:${PORT}`}`);
+    // 1) DNS Rebinding defense: strictly allow only local Host headers
+    const reqHost = String(req.headers.host || '').trim().toLowerCase();
+    if (!ALLOWED_HOSTS.has(reqHost)) {
+      sendError(res, 403, 'Forbidden Host');
+      return;
+    }
+
+    const parsedUrl = new URL(req.url, `http://${reqHost}`);
     const pathname = decodeURIComponent(parsedUrl.pathname);
+
+    // 2) Cross-site request / CSRF defense for API routes and mutating requests
+    const fetchSite = String(req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+    const originHeader = req.headers.origin !== undefined ? String(req.headers.origin).trim().toLowerCase() : null;
+    const isMutating = MUTATING_METHODS.has(req.method);
+
+    if (isMutating || pathname.startsWith('/api/')) {
+      if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+        sendError(res, 403, 'Cross-site request blocked');
+        return;
+      }
+      if (originHeader !== null && !ALLOWED_ORIGINS.has(originHeader)) {
+        sendError(res, 403, 'Forbidden Origin');
+        return;
+      }
+    }
+
+    if (isMutating) {
+      const referer = String(req.headers.referer || '').trim().toLowerCase();
+      if (referer && !Array.from(ALLOWED_ORIGINS).some((o) => referer === o || referer.startsWith(`${o}/`))) {
+        sendError(res, 403, 'Forbidden Referer');
+        return;
+      }
+      if (req.method !== 'DELETE') {
+        const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+        if (ct !== 'application/json') {
+          sendError(res, 415, 'Content-Type must be application/json');
+          return;
+        }
+      }
+    }
 
     // Health check
     if (req.method === 'GET' && pathname === '/api/health') {
-      sendJson(res, 200, { ok: true, cardsDir: CARDS_DIR, port: PORT });
+      sendJson(res, 200, { ok: true, port: PORT });
       return;
     }
 
@@ -411,7 +473,7 @@ const server = http.createServer(async (req, res) => {
     // List all cards
     if (req.method === 'GET' && pathname === '/api/cards') {
       const cards = listAllCards();
-      sendJson(res, 200, { cards, dbPath: CARDS_DIR });
+      sendJson(res, 200, { cards });
       return;
     }
 
@@ -504,7 +566,12 @@ const server = http.createServer(async (req, res) => {
         res.end('Bad Request');
         return;
       }
-      const target = path.join(CARDS_DIR, cardId, filename);
+      const target = path.resolve(CARDS_DIR, cardId, filename);
+      if (!isInsideDir(CARDS_DIR, target)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
       serveStaticFile(res, target, true);
       return;
     }
@@ -513,7 +580,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
       const resolved = path.resolve(PUBLIC_DIR, rel);
-      if (!resolved.startsWith(PUBLIC_DIR)) {
+      if (!isInsideDir(PUBLIC_DIR, resolved)) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
